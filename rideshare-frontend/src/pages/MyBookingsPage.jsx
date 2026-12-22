@@ -55,8 +55,8 @@ function MyBookingsPage() {
 
       <div className="page-header">
         <div className="container">
-          <h2>🎫 My Booked Rides</h2>
-          <p>View your upcoming journeys and check trip status details.</p>
+          <h2>🎫 My Booking Requests</h2>
+          <p>Track your seat requests, driver approvals, and trip history.</p>
         </div>
       </div>
 
@@ -69,7 +69,7 @@ function MyBookingsPage() {
         ) : bookings.length === 0 ? (
           <div className="glass-panel p-5 text-center text-muted mx-auto" style={{ maxWidth: "600px" }}>
             <h4 className="fw-bold mb-2" style={{ color: "var(--text-primary)" }}>No Bookings Yet</h4>
-            <p className="mb-4">You haven&apos;t booked any rides. Check out the dashboard to find available journeys.</p>
+            <p className="mb-4">You haven&apos;t requested any seats yet. Check out the dashboard to find available journeys.</p>
             <button className="btn btn-primary" onClick={() => navigate("/dashboard")}>Find Rides</button>
           </div>
         ) : (
@@ -99,7 +99,7 @@ function MyBookingsPage() {
                       <div>👤 <strong style={{ color: "var(--text-secondary)" }}>Driver:</strong> <span style={{ color: "var(--text-primary)" }}>{booking.driverName}</span></div>
                       <div>🚘 <strong style={{ color: "var(--text-secondary)" }}>Vehicle:</strong> <span style={{ color: "var(--text-primary)" }}>{booking.vehicleName}</span></div>
                       <div>📅 <strong style={{ color: "var(--text-secondary)" }}>Departure:</strong> <span style={{ color: "var(--text-primary)" }}>{departure.date}, {departure.time}</span></div>
-                      <div>💺 <strong style={{ color: "var(--text-secondary)" }}>Seats Booked:</strong> <span style={{ color: "var(--text-primary)" }}>{booking.seatsBooked}</span></div>
+                      <div>💺 <strong style={{ color: "var(--text-secondary)" }}>Seats Requested:</strong> <span style={{ color: "var(--text-primary)" }}>{booking.seatsBooked}</span></div>
                       <div>💰 <strong style={{ color: "var(--text-secondary)" }}>Total Price:</strong> <span className="fw-bold" style={{ color: "#d97706" }}>₹ {Number(booking.totalPrice).toFixed(2)}</span></div>
                     </div>
 
@@ -112,7 +112,7 @@ function MyBookingsPage() {
                         {cancelLoading === booking.id ? (
                           <span className="spinner-border spinner-border-sm me-2"></span>
                         ) : null}
-                        Cancel Journey
+                        {status === "PENDING" ? "Cancel Request" : "Cancel Journey"}
                       </button>
                     ) : (
                       <button className="btn btn-secondary w-100 py-2 mt-auto" disabled>
