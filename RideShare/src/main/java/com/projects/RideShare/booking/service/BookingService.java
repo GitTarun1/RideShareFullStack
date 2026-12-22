@@ -19,6 +19,7 @@ import com.projects.RideShare.user.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -90,7 +91,12 @@ public class BookingService {
         booking.setSeatsBooked(request.seatsBooked());
         booking.setBookingStatus(BookingStatus.PENDING);
 
-        Booking saved = bookingRepository.save(booking);
+        Booking saved;
+        try {
+            saved = bookingRepository.saveAndFlush(booking);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("You already have an active booking for this ride");
+        }
         log.info("Booking {} created for ride {} by user {} ({} seat(s))",
                 saved.getId(), ride.getId(), passenger.getId(), request.seatsBooked());
         eventPublisher.publishEvent(BookingNotificationEvent.forDriverNewRequest(saved));

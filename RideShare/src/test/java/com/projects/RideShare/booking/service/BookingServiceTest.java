@@ -23,6 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -79,7 +80,7 @@ class BookingServiceTest {
         when(bookingRepository.existsByPassengerIdAndRideIdAndBookingStatusIn(eq(2L), any(), anyList()))
                 .thenReturn(false);
         when(rideRepository.save(any(Ride.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingRepository.saveAndFlush(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
 
         BookingResponse response = bookingService.createBooking(new BookingRequest(10L, 2), "passenger@example.com");
 
@@ -103,6 +104,21 @@ class BookingServiceTest {
         assertThatThrownBy(() -> bookingService.createBooking(new BookingRequest(10L, 3), "passenger@example.com"))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("Not enough seats");
+    }
+
+    @Test
+    void createBookingTranslatesDuplicateConstraintViolationToConflict() {
+        when(userService.findEntityByEmail("passenger@example.com")).thenReturn(passenger);
+        when(rideRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(ride));
+        when(bookingRepository.existsByPassengerIdAndRideIdAndBookingStatusIn(eq(2L), any(), anyList()))
+                .thenReturn(false);
+        when(rideRepository.save(any(Ride.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingRepository.saveAndFlush(any(Booking.class)))
+                .thenThrow(new DataIntegrityViolationException("Duplicate entry for uk_bookings_active_ride_passenger"));
+
+        assertThatThrownBy(() -> bookingService.createBooking(new BookingRequest(10L, 1), "passenger@example.com"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("already have an active booking");
     }
 
     @Test

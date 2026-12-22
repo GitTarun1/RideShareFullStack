@@ -138,6 +138,16 @@ class RideServiceTest {
     }
 
     @Test
+    void cancelRideRejectsAfterDepartureTime() {
+        ride.setDepartureTime(LocalDateTime.now().minusMinutes(5));
+        when(rideRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(ride));
+
+        assertThatThrownBy(() -> rideService.cancelRide(5L, "owner@example.com"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("departure time");
+    }
+
+    @Test
     void updateRideRejectsCancelledRide() {
         ride.setStatus(RideStatus.CANCELLED);
         when(rideRepository.findWithDriverById(5L)).thenReturn(Optional.of(ride));

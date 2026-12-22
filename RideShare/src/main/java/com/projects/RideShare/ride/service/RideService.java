@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -112,6 +113,9 @@ public class RideService {
         verifyOwnership(ride, requesterEmail);
         if (ride.getStatus() == RideStatus.CANCELLED) {
             throw new ConflictException("Ride is already cancelled");
+        }
+        if (!ride.getDepartureTime().isAfter(LocalDateTime.now())) {
+            throw new ConflictException("Cannot cancel a ride after its departure time");
         }
 
         ride.setStatus(RideStatus.CANCELLED);

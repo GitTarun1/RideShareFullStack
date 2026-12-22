@@ -146,6 +146,7 @@ function DriverBookingsPage() {
                     const rideStatus = ride.status || "ACTIVE";
                     const rideStyle = RIDE_STATUS_STYLE[rideStatus] || RIDE_STATUS_STYLE.ACTIVE;
                     const departure = formatDeparture(ride.departureTime);
+                    const rideDeparted = ride.departureTime && new Date(ride.departureTime) <= new Date();
 
                     return (
                       <div key={ride.id} className="col-md-6 col-lg-4">
@@ -182,16 +183,23 @@ function DriverBookingsPage() {
                           </div>
 
                           {rideStatus === "ACTIVE" ? (
-                            <button
-                              className="btn btn-danger btn-sm w-100 mt-auto"
-                              disabled={actionLoading !== null}
-                              onClick={() => cancelRide(ride)}
-                            >
-                              {actionLoading === `cancel-ride-${ride.id}` ? (
-                                <span className="spinner-border spinner-border-sm me-1" />
-                              ) : null}
-                              Cancel Ride
-                            </button>
+                            <div className="mt-auto">
+                              {rideDeparted && (
+                                <div className="small mb-2 text-center" style={{ color: "var(--text-dim)" }}>
+                                  Departed rides cannot be cancelled.
+                                </div>
+                              )}
+                              <button
+                                className="btn btn-danger btn-sm w-100"
+                                disabled={actionLoading !== null || rideDeparted}
+                                onClick={() => cancelRide(ride)}
+                              >
+                                {actionLoading === `cancel-ride-${ride.id}` ? (
+                                  <span className="spinner-border spinner-border-sm me-1" />
+                                ) : null}
+                                Cancel Ride
+                              </button>
+                            </div>
                           ) : (
                             <div
                               className="text-center py-2 rounded-3 mt-auto small fw-semibold"
