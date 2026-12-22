@@ -4,6 +4,7 @@ import com.projects.RideShare.booking.dto.BookingRequest;
 import com.projects.RideShare.booking.dto.BookingResponse;
 import com.projects.RideShare.booking.entity.Booking;
 import com.projects.RideShare.booking.entity.BookingStatus;
+import com.projects.RideShare.booking.event.BookingNotificationEvent;
 import com.projects.RideShare.booking.repository.BookingRepository;
 import com.projects.RideShare.common.dto.PageResponse;
 import com.projects.RideShare.common.exception.BadRequestException;
@@ -17,6 +18,7 @@ import com.projects.RideShare.user.entity.User;
 import com.projects.RideShare.user.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -33,14 +35,17 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final RideRepository rideRepository;
     private final UserService userService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public BookingService(
             BookingRepository bookingRepository,
             RideRepository rideRepository,
-            UserService userService) {
+            UserService userService,
+            ApplicationEventPublisher eventPublisher) {
         this.bookingRepository = bookingRepository;
         this.rideRepository = rideRepository;
         this.userService = userService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -88,6 +93,7 @@ public class BookingService {
         Booking saved = bookingRepository.save(booking);
         log.info("Booking {} created for ride {} by user {} ({} seat(s))",
                 saved.getId(), ride.getId(), passenger.getId(), request.seatsBooked());
+        eventPublisher.publishEvent(BookingNotificationEvent.forDriverNewRequest(saved));
         return BookingResponse.from(saved);
     }
 
@@ -119,6 +125,9 @@ public class BookingService {
         booking.setBookingStatus(BookingStatus.APPROVED);
         Booking saved = bookingRepository.save(booking);
         log.info("Booking {} approved by driver {}", bookingId, requesterEmail);
+        eventPublisher.publishEvent(
+                BookingNotificationEvent.forPassengerStatusChange(saved, BookingNotificationEvent.Type.APPROVED)
+        );
         return BookingResponse.from(saved);
     }
 
@@ -135,6 +144,9 @@ public class BookingService {
         booking.setBookingStatus(BookingStatus.REJECTED);
         Booking saved = bookingRepository.save(booking);
         log.info("Booking {} rejected by driver {}", bookingId, requesterEmail);
+        eventPublisher.publishEvent(
+                BookingNotificationEvent.forPassengerStatusChange(saved, BookingNotificationEvent.Type.REJECTED)
+        );
         return BookingResponse.from(saved);
     }
 
@@ -157,6 +169,9 @@ public class BookingService {
         booking.setBookingStatus(BookingStatus.CANCELLED);
         Booking saved = bookingRepository.save(booking);
         log.info("Booking {} cancelled by {}", bookingId, requesterEmail);
+        eventPublisher.publishEvent(
+                BookingNotificationEvent.forPassengerStatusChange(saved, BookingNotificationEvent.Type.CANCELLED)
+        );
         return BookingResponse.from(saved);
     }
 

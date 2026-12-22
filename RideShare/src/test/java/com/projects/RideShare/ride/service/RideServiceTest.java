@@ -2,6 +2,7 @@ package com.projects.RideShare.ride.service;
 
 import com.projects.RideShare.booking.entity.Booking;
 import com.projects.RideShare.booking.entity.BookingStatus;
+import com.projects.RideShare.booking.event.BookingNotificationEvent;
 import com.projects.RideShare.booking.repository.BookingRepository;
 import com.projects.RideShare.common.exception.ConflictException;
 import com.projects.RideShare.common.exception.ForbiddenException;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -29,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,6 +44,8 @@ class RideServiceTest {
     private BookingRepository bookingRepository;
     @Mock
     private UserService userService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private RideService rideService;
@@ -84,13 +89,25 @@ class RideServiceTest {
 
     @Test
     void cancelRideCancelsActiveBookingsAndPreservesHistory() {
+        User p1 = new User();
+        p1.setId(2L);
+        p1.setFullName("Passenger 1");
+        p1.setEmail("p1@example.com");
+
+        User p2 = new User();
+        p2.setId(3L);
+        p2.setFullName("Passenger 2");
+        p2.setEmail("p2@example.com");
+
         Booking pending = new Booking();
         pending.setRide(ride);
+        pending.setPassenger(p1);
         pending.setSeatsBooked(1);
         pending.setBookingStatus(BookingStatus.PENDING);
 
         Booking approved = new Booking();
         approved.setRide(ride);
+        approved.setPassenger(p2);
         approved.setSeatsBooked(2);
         approved.setBookingStatus(BookingStatus.APPROVED);
 
@@ -108,6 +125,7 @@ class RideServiceTest {
         assertThat(approved.getBookingStatus()).isEqualTo(BookingStatus.CANCELLED);
         assertThat(ride.getAvailableSeats()).isEqualTo(4);
         verify(bookingRepository).saveAll(List.of(pending, approved));
+        verify(eventPublisher, times(2)).publishEvent(any(BookingNotificationEvent.class));
     }
 
     @Test

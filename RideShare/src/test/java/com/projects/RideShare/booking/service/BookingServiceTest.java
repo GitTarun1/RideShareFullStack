@@ -4,6 +4,7 @@ import com.projects.RideShare.booking.dto.BookingRequest;
 import com.projects.RideShare.booking.dto.BookingResponse;
 import com.projects.RideShare.booking.entity.Booking;
 import com.projects.RideShare.booking.entity.BookingStatus;
+import com.projects.RideShare.booking.event.BookingNotificationEvent;
 import com.projects.RideShare.booking.repository.BookingRepository;
 import com.projects.RideShare.common.exception.BadRequestException;
 import com.projects.RideShare.common.exception.ConflictException;
@@ -17,9 +18,11 @@ import com.projects.RideShare.user.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -30,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,6 +45,8 @@ class BookingServiceTest {
     private RideRepository rideRepository;
     @Mock
     private UserService userService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private BookingService bookingService;
@@ -80,6 +86,11 @@ class BookingServiceTest {
         assertThat(ride.getAvailableSeats()).isZero();
         assertThat(response.bookingStatus()).isEqualTo(BookingStatus.PENDING);
         assertThat(response.totalPrice()).isEqualByComparingTo("300.00");
+
+        ArgumentCaptor<BookingNotificationEvent> eventCaptor = ArgumentCaptor.forClass(BookingNotificationEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().type()).isEqualTo(BookingNotificationEvent.Type.REQUESTED);
+        assertThat(eventCaptor.getValue().recipientEmail()).isEqualTo("driver@example.com");
     }
 
     @Test
@@ -123,6 +134,11 @@ class BookingServiceTest {
 
         assertThat(response.bookingStatus()).isEqualTo(BookingStatus.REJECTED);
         assertThat(ride.getAvailableSeats()).isEqualTo(3);
+
+        ArgumentCaptor<BookingNotificationEvent> eventCaptor = ArgumentCaptor.forClass(BookingNotificationEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().type()).isEqualTo(BookingNotificationEvent.Type.REJECTED);
+        assertThat(eventCaptor.getValue().recipientEmail()).isEqualTo("passenger@example.com");
     }
 
     @Test

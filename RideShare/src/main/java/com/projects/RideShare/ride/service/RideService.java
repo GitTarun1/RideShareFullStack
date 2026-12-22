@@ -2,6 +2,7 @@ package com.projects.RideShare.ride.service;
 
 import com.projects.RideShare.booking.entity.Booking;
 import com.projects.RideShare.booking.entity.BookingStatus;
+import com.projects.RideShare.booking.event.BookingNotificationEvent;
 import com.projects.RideShare.booking.repository.BookingRepository;
 import com.projects.RideShare.common.dto.PageResponse;
 import com.projects.RideShare.common.exception.ConflictException;
@@ -17,6 +18,7 @@ import com.projects.RideShare.user.entity.User;
 import com.projects.RideShare.user.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -35,14 +37,17 @@ public class RideService {
     private final RideRepository rideRepository;
     private final BookingRepository bookingRepository;
     private final UserService userService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public RideService(
             RideRepository rideRepository,
             BookingRepository bookingRepository,
-            UserService userService) {
+            UserService userService,
+            ApplicationEventPublisher eventPublisher) {
         this.rideRepository = rideRepository;
         this.bookingRepository = bookingRepository;
         this.userService = userService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -122,6 +127,14 @@ public class RideService {
         }
         if (!activeBookings.isEmpty()) {
             bookingRepository.saveAll(activeBookings);
+            for (Booking booking : activeBookings) {
+                eventPublisher.publishEvent(
+                        BookingNotificationEvent.forPassengerStatusChange(
+                                booking,
+                                BookingNotificationEvent.Type.CANCELLED
+                        )
+                );
+            }
         }
         ride.setAvailableSeats(ride.getAvailableSeats() + seatsToRestore);
 
