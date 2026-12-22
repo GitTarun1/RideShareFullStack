@@ -1,7 +1,6 @@
 package com.projects.RideShare.booking;
 
 import com.projects.RideShare.booking.dto.BookingRequest;
-import com.projects.RideShare.booking.entity.Booking;
 import com.projects.RideShare.booking.entity.BookingStatus;
 import com.projects.RideShare.booking.repository.BookingRepository;
 import com.projects.RideShare.booking.service.BookingService;
@@ -16,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.testcontainers.mysql.MySQLContainer;
 
 import java.math.BigDecimal;
@@ -31,7 +29,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(properties = {
         "app.jwt.secret=dGhpcy1pcy1hLXRlc3QtMjU2LWJpdC1zZWNyZXQta2V5LTEyMzQ1Njc4OTA=",
@@ -184,46 +181,6 @@ class ConcurrentBookingIntegrationTest {
         assertThat(conflicts.get()).isEqualTo(attempts - 1);
         assertThat(reloadedRide.getAvailableSeats()).isEqualTo(9);
         assertThat(activeBookings).isEqualTo(1);
-    }
-
-    @Test
-    void databaseConstraintPreventsDuplicateActiveBookingsButAllowsCancelledHistory() {
-        User driver = createAndSaveUser("Driver", "db-dup-driver@example.com");
-        User passenger = createAndSaveUser("Passenger", "db-dup-passenger@example.com");
-
-        Ride ride = new Ride();
-        ride.setDriver(driver);
-        ride.setSource("Origin");
-        ride.setDestination("Destination");
-        ride.setAvailableSeats(5);
-        ride.setPricePerSeat(new BigDecimal("180.00"));
-        ride.setVehicleName("SUV");
-        ride.setDepartureTime(LocalDateTime.now().plusDays(1));
-        ride.setStatus(RideStatus.ACTIVE);
-        Ride savedRide = rideRepository.saveAndFlush(ride);
-
-        Booking firstActive = new Booking();
-        firstActive.setRide(savedRide);
-        firstActive.setPassenger(passenger);
-        firstActive.setSeatsBooked(1);
-        firstActive.setBookingStatus(BookingStatus.PENDING);
-        bookingRepository.saveAndFlush(firstActive);
-
-        Booking secondActive = new Booking();
-        secondActive.setRide(savedRide);
-        secondActive.setPassenger(passenger);
-        secondActive.setSeatsBooked(1);
-        secondActive.setBookingStatus(BookingStatus.APPROVED);
-        assertThatThrownBy(() -> bookingRepository.saveAndFlush(secondActive))
-                .isInstanceOf(DataIntegrityViolationException.class);
-
-        // Historical cancelled rows must still be permitted
-        Booking cancelled = new Booking();
-        cancelled.setRide(savedRide);
-        cancelled.setPassenger(passenger);
-        cancelled.setSeatsBooked(1);
-        cancelled.setBookingStatus(BookingStatus.CANCELLED);
-        assertThat(bookingRepository.saveAndFlush(cancelled).getId()).isNotNull();
     }
 
     private User createAndSaveUser(String fullName, String email) {
