@@ -4,11 +4,13 @@ import com.projects.RideShare.booking.dto.BookingRequest;
 import com.projects.RideShare.booking.dto.BookingResponse;
 import com.projects.RideShare.booking.entity.Booking;
 import com.projects.RideShare.booking.entity.BookingStatus;
+import com.projects.RideShare.booking.event.BookingNotificationEvent;
 import com.projects.RideShare.booking.repository.BookingRepository;
 import com.projects.RideShare.common.exception.BadRequestException;
 import com.projects.RideShare.common.exception.ConflictException;
 import com.projects.RideShare.common.exception.ForbiddenException;
 import com.projects.RideShare.ride.entity.Ride;
+import com.projects.RideShare.ride.entity.RideStatus;
 import com.projects.RideShare.ride.repository.RideRepository;
 import com.projects.RideShare.user.entity.Role;
 import com.projects.RideShare.user.entity.User;
@@ -16,9 +18,12 @@ import com.projects.RideShare.user.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -29,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -40,6 +46,8 @@ class BookingServiceTest {
     private RideRepository rideRepository;
     @Mock
     private UserService userService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private BookingService bookingService;
@@ -72,13 +80,18 @@ class BookingServiceTest {
         when(bookingRepository.existsByPassengerIdAndRideIdAndBookingStatusIn(eq(2L), any(), anyList()))
                 .thenReturn(false);
         when(rideRepository.save(any(Ride.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingRepository.saveAndFlush(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
 
         BookingResponse response = bookingService.createBooking(new BookingRequest(10L, 2), "passenger@example.com");
 
         assertThat(ride.getAvailableSeats()).isZero();
         assertThat(response.bookingStatus()).isEqualTo(BookingStatus.PENDING);
         assertThat(response.totalPrice()).isEqualByComparingTo("300.00");
+
+        ArgumentCaptor<BookingNotificationEvent> eventCaptor = ArgumentCaptor.forClass(BookingNotificationEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().type()).isEqualTo(BookingNotificationEvent.Type.REQUESTED);
+        assertThat(eventCaptor.getValue().recipientEmail()).isEqualTo("driver@example.com");
     }
 
     @Test
@@ -91,6 +104,21 @@ class BookingServiceTest {
         assertThatThrownBy(() -> bookingService.createBooking(new BookingRequest(10L, 3), "passenger@example.com"))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("Not enough seats");
+    }
+
+    @Test
+    void createBookingTranslatesDuplicateConstraintViolationToConflict() {
+        when(userService.findEntityByEmail("passenger@example.com")).thenReturn(passenger);
+        when(rideRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(ride));
+        when(bookingRepository.existsByPassengerIdAndRideIdAndBookingStatusIn(eq(2L), any(), anyList()))
+                .thenReturn(false);
+        when(rideRepository.save(any(Ride.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingRepository.saveAndFlush(any(Booking.class)))
+                .thenThrow(new DataIntegrityViolationException("Duplicate entry for uk_bookings_active_ride_passenger"));
+
+        assertThatThrownBy(() -> bookingService.createBooking(new BookingRequest(10L, 1), "passenger@example.com"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("already have an active booking");
     }
 
     @Test
@@ -122,10 +150,38 @@ class BookingServiceTest {
 
         assertThat(response.bookingStatus()).isEqualTo(BookingStatus.REJECTED);
         assertThat(ride.getAvailableSeats()).isEqualTo(3);
+
+        ArgumentCaptor<BookingNotificationEvent> eventCaptor = ArgumentCaptor.forClass(BookingNotificationEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().type()).isEqualTo(BookingNotificationEvent.Type.REJECTED);
+        assertThat(eventCaptor.getValue().recipientEmail()).isEqualTo("passenger@example.com");
+    }
+
+    @Test
+    void createBookingRejectsCancelledRide() {
+        ride.setStatus(RideStatus.CANCELLED);
+        when(userService.findEntityByEmail("passenger@example.com")).thenReturn(passenger);
+        when(rideRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(ride));
+
+        assertThatThrownBy(() -> bookingService.createBooking(new BookingRequest(10L, 1), "passenger@example.com"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("cancelled");
+    }
+
+    @Test
+    void completeBookingRejectsBeforeDepartureTime() {
+        ride.setDepartureTime(LocalDateTime.now().plusHours(2));
+        Booking booking = createBooking(BookingStatus.APPROVED, 1);
+        when(bookingRepository.findWithDetailsById(100L)).thenReturn(Optional.of(booking));
+
+        assertThatThrownBy(() -> bookingService.completeBooking(100L, driver.getEmail()))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("departure time");
     }
 
     @Test
     void completeBookingTransitionsApprovedToCompleted() {
+        ride.setDepartureTime(LocalDateTime.now().minusHours(1));
         Booking booking = createBooking(BookingStatus.APPROVED, 1);
         when(bookingRepository.findWithDetailsById(100L)).thenReturn(Optional.of(booking));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));

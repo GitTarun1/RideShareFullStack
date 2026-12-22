@@ -1,6 +1,7 @@
 package com.projects.RideShare.ride.repository;
 
 import com.projects.RideShare.ride.entity.Ride;
+import com.projects.RideShare.ride.entity.RideStatus;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
@@ -21,6 +22,9 @@ public final class RideSpecifications {
             BigDecimal maxPrice) {
         return (root, query, cb) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+
+            // Always hide cancelled rides from search results
+            predicates.add(cb.equal(root.get("status"), RideStatus.ACTIVE));
 
             if (source != null && !source.isBlank()) {
                 predicates.add(cb.like(cb.lower(root.get("source")), "%" + source.trim().toLowerCase() + "%"));

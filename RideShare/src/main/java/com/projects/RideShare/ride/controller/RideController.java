@@ -17,7 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,7 +32,7 @@ import java.time.LocalDate;
 @RestController
 @RequestMapping("/rides")
 @Validated
-@Tag(name = "Rides", description = "Publish, search, update, and delete rides")
+@Tag(name = "Rides", description = "Publish, search, update, and cancel rides")
 public class RideController {
 
     private final RideService rideService;
@@ -98,12 +97,11 @@ public class RideController {
         return rideService.updateRide(id, request, authentication.getName());
     }
 
-    @DeleteMapping("/{id}")
-    @Operation(summary = "Delete a ride owned by the authenticated driver")
-    public ResponseEntity<Void> deleteRide(
+    @PutMapping("/{id}/cancel")
+    @Operation(summary = "Cancel a ride owned by the authenticated driver and cancel its pending/approved bookings")
+    public RideResponse cancelRide(
             @PathVariable Long id,
             Authentication authentication) {
-        rideService.deleteRide(id, authentication.getName());
-        return ResponseEntity.noContent().build();
+        return rideService.cancelRide(id, authentication.getName());
     }
 }

@@ -68,7 +68,7 @@ function DashboardPage() {
         rideId,
         seatsBooked: 1,
       });
-      toast.success("Ride booked successfully! You can view it under My Bookings.");
+      toast.success("Seat request sent! Waiting for the driver's approval. Track it in My Bookings.");
       setRides((prev) =>
         prev.map((r) => (r.id === rideId ? { ...r, availableSeats: r.availableSeats - 1 } : r))
       );
@@ -77,7 +77,7 @@ function DashboardPage() {
       }
     } catch (error) {
       console.error("Booking error:", error);
-      toast.error(error.response?.data?.message || "Booking failed. Please refresh and try again.");
+      toast.error(error.response?.data?.message || "Seat request failed. Please refresh and try again.");
     } finally {
       setBookingLoading(null);
     }
@@ -277,7 +277,7 @@ function DashboardPage() {
                             {bookingLoading === ride.id ? (
                               <span className="spinner-border spinner-border-sm me-1"></span>
                             ) : null}
-                            {ride.availableSeats > 0 ? "Book Ride" : "Sold Out"}
+                            {ride.availableSeats > 0 ? "Request Seat" : "Sold Out"}
                           </button>
                         )}
                       </div>

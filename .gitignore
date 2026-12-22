@@ -21,9 +21,13 @@ Thumbs.db
 rideshare-frontend/node_modules/
 rideshare-frontend/build/
 rideshare-frontend/dist/
+# Environment files (never commit secrets)
+.env
+.env.local
 rideshare-frontend/.env
 rideshare-frontend/.env.local
 RideShare/.env
+RideShare/.env.local
 
 # Java / backend build output
 RideShare/target/

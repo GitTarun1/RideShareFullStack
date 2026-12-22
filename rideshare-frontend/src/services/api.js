@@ -18,9 +18,22 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    const status = error.response?.status;
+    if (status === 429) {
+      const retryAfter = error.response.headers?.["retry-after"];
+      const friendlyMessage = retryAfter
+        ? `Too many requests. Please wait ${retryAfter} second(s) and try again.`
+        : "Too many requests. Please slow down and try again shortly.";
+      error.response.data = {
+        ...(error.response.data || {}),
+        message: friendlyMessage,
+      };
+      return Promise.reject(error);
+    }
+
     const requestUrl = error.config?.url || "";
     const isAuthAttempt = requestUrl.startsWith("/auth/");
-    if (error.response && error.response.status === 401 && !isAuthAttempt) {
+    if (status === 401 && !isAuthAttempt) {
       localStorage.removeItem("token");
       localStorage.removeItem("email");
       localStorage.removeItem("userId");

@@ -1,6 +1,7 @@
 package com.projects.RideShare.ride.dto;
 
 import com.projects.RideShare.ride.entity.Ride;
+import com.projects.RideShare.ride.entity.RideStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -16,6 +17,7 @@ public record RideResponse(
         BigDecimal pricePerSeat,
         String vehicleName,
         LocalDateTime departureTime,
+        RideStatus status,
         LocalDateTime createdAt
 ) {
     public static RideResponse from(Ride ride) {
@@ -30,6 +32,7 @@ public record RideResponse(
                 ride.getPricePerSeat(),
                 ride.getVehicleName(),
                 ride.getDepartureTime(),
+                ride.getStatus(),
                 ride.getCreatedAt()
         );
     }

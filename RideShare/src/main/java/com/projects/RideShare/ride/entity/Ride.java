@@ -3,6 +3,8 @@ package com.projects.RideShare.ride.entity;
 import com.projects.RideShare.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -47,6 +49,10 @@ public class Ride {
     @Column(name = "departure_time", nullable = false)
     private LocalDateTime departureTime;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private RideStatus status = RideStatus.ACTIVE;
+
     @Version
     private Long version;
 
@@ -64,6 +70,9 @@ public class Ride {
         LocalDateTime now = LocalDateTime.now();
         this.createdAt = now;
         this.updatedAt = now;
+        if (this.status == null) {
+            this.status = RideStatus.ACTIVE;
+        }
     }
 
     @PreUpdate
@@ -129,6 +138,14 @@ public class Ride {
 
     public void setDepartureTime(LocalDateTime departureTime) {
         this.departureTime = departureTime;
+    }
+
+    public RideStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(RideStatus status) {
+        this.status = status;
     }
 
     public Long getVersion() {
