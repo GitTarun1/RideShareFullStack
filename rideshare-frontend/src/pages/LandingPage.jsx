@@ -54,19 +54,19 @@ function LandingPage() {
                             </button>
                         </div>
 
-                        {/* Stats Panel */}
+                        {/* Honest Platform Highlights */}
                         <div className="row mt-5 pt-4 text-center text-sm-start" style={{ borderTop: "1px solid var(--border)" }}>
                             <div className="col-4">
-                                <h3 className="fw-bold mb-0" style={{ color: "var(--text-primary)" }}>10k+</h3>
-                                <small style={{ color: "var(--text-muted-color)" }}>Active Users</small>
+                                <h5 className="fw-bold mb-0" style={{ color: "var(--text-primary)" }}>Verified</h5>
+                                <small style={{ color: "var(--text-muted-color)" }}>Booking-backed reviews</small>
                             </div>
                             <div className="col-4">
-                                <h3 className="fw-bold mb-0" style={{ color: "var(--text-primary)" }}>50k+</h3>
-                                <small style={{ color: "var(--text-muted-color)" }}>Rides Booked</small>
+                                <h5 className="fw-bold mb-0" style={{ color: "var(--text-primary)" }}>Real-Time</h5>
+                                <small style={{ color: "var(--text-muted-color)" }}>Seat locking &amp; status</small>
                             </div>
                             <div className="col-4">
-                                <h3 className="fw-bold mb-0" style={{ color: "var(--text-primary)" }}>₹1.2M</h3>
-                                <small style={{ color: "var(--text-muted-color)" }}>Saved Daily</small>
+                                <h5 className="fw-bold mb-0" style={{ color: "var(--text-primary)" }}>Flexible</h5>
+                                <small style={{ color: "var(--text-muted-color)" }}>Route &amp; fare search</small>
                             </div>
                         </div>
                     </div>

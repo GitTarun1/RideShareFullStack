@@ -20,7 +20,10 @@ Thumbs.db
 # Node / frontend build output
 rideshare-frontend/node_modules/
 rideshare-frontend/build/
+rideshare-frontend/dist/
 rideshare-frontend/.env
+rideshare-frontend/.env.local
+RideShare/.env
 
 # Java / backend build output
 RideShare/target/

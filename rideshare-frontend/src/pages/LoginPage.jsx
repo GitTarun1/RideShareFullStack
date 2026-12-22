@@ -40,39 +40,34 @@ function LoginPage() {
 
         try {
             if (mode === "login") {
-                // Login Flow
-                const response = await api.post("/users/login", { email, password });
-                
-                // Save credentials
-                localStorage.setItem("token", response.data);
-                localStorage.setItem("email", email);
-                
+                const response = await api.post("/auth/login", { email, password });
+                saveSession(response.data);
                 toast.success("Successfully logged in!");
                 navigate("/dashboard");
             } else {
-                // Register Flow
-                await api.post("/users/register", {
+                const response = await api.post("/auth/register", {
                     fullName,
                     email,
-                    password,
-                    role: "USER"
+                    password
                 });
-                
-                toast.success("Registration successful! Logging you in...");
-                
-                // Auto login after signup
-                const loginResponse = await api.post("/users/login", { email, password });
-                localStorage.setItem("token", loginResponse.data);
-                localStorage.setItem("email", email);
-                
+                saveSession(response.data);
+                toast.success("Registration successful! Welcome to RideShare.");
                 navigate("/dashboard");
             }
         } catch (error) {
             console.error("Auth error:", error);
-            const errMsg = error.response?.data?.message || "Authentication Failed. Please try again.";
+            const errMsg = error.response?.data?.message || "Invalid email or password";
             toast.error(errMsg);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const saveSession = (authResponse) => {
+        localStorage.setItem("token", authResponse.token);
+        localStorage.setItem("email", authResponse.user?.email || email);
+        if (authResponse.user?.id != null) {
+            localStorage.setItem("userId", String(authResponse.user.id));
         }
     };
 
@@ -84,18 +79,10 @@ function LoginPage() {
         }
         setLoading(true);
         try {
-            const response = await api.post("/users/google-login", {
+            const response = await api.post("/auth/google-login", {
                 idToken: credentialResponse.credential,
             });
-            localStorage.setItem("token", response.data);
-
-            // Decode email from JWT payload
-            const parts = response.data.split(".");
-            if (parts.length === 3) {
-                const payload = JSON.parse(atob(parts[1]));
-                localStorage.setItem("email", payload.sub || "");
-            }
-
+            saveSession(response.data);
             toast.success("Signed in with Google!");
             navigate("/dashboard");
         } catch (error) {

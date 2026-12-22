@@ -7,6 +7,7 @@ function Navbar() {
     const logout = () => {
         localStorage.removeItem("token");
         localStorage.removeItem("email");
+        localStorage.removeItem("userId");
         navigate("/login");
     };
 
