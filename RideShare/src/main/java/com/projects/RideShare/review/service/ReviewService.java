@@ -4,6 +4,7 @@ import com.projects.RideShare.booking.entity.BookingStatus;
 import com.projects.RideShare.booking.repository.BookingRepository;
 import com.projects.RideShare.common.dto.PageResponse;
 import com.projects.RideShare.common.exception.BadRequestException;
+import com.projects.RideShare.common.exception.ConflictException;
 import com.projects.RideShare.common.exception.ForbiddenException;
 import com.projects.RideShare.common.exception.ResourceNotFoundException;
 import com.projects.RideShare.review.dto.ReviewRequest;
@@ -27,8 +28,7 @@ import java.util.List;
 public class ReviewService {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewService.class);
-    private static final List<BookingStatus> ELIGIBLE_STATUSES =
-            List.of(BookingStatus.APPROVED, BookingStatus.COMPLETED);
+    private static final List<BookingStatus> ELIGIBLE_STATUSES = List.of(BookingStatus.COMPLETED);
 
     private final ReviewRepository reviewRepository;
     private final BookingRepository bookingRepository;
@@ -55,31 +55,28 @@ public class ReviewService {
             throw new BadRequestException("You cannot review yourself");
         }
 
-        boolean eligible = bookingRepository.existsEligibleBookingForReview(
-                reviewer.getId(),
-                reviewee.getId(),
-                ELIGIBLE_STATUSES
-        );
-        if (!eligible) {
-            throw new ForbiddenException(
-                    "You can only review drivers after an approved or completed booking with them");
+        if (request.rideId() == null) {
+            throw new BadRequestException("Ride ID is required to submit a review");
         }
 
-        Ride ride = null;
-        if (request.rideId() != null) {
-            ride = rideRepository.findWithDriverById(request.rideId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
-            if (!ride.getDriver().getId().equals(reviewee.getId())) {
-                throw new BadRequestException("The specified ride does not belong to the selected driver");
-            }
-            boolean bookedThatRide = bookingRepository.existsByPassengerIdAndRideIdAndBookingStatusIn(
-                    reviewer.getId(),
-                    ride.getId(),
-                    ELIGIBLE_STATUSES
-            );
-            if (!bookedThatRide) {
-                throw new ForbiddenException("You do not have an approved or completed booking for this ride");
-            }
+        Ride ride = rideRepository.findWithDriverById(request.rideId())
+                .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
+        if (!ride.getDriver().getId().equals(reviewee.getId())) {
+            throw new BadRequestException("The specified ride does not belong to the selected driver");
+        }
+
+        boolean completedRide = bookingRepository.existsByPassengerIdAndRideIdAndBookingStatusIn(
+                reviewer.getId(),
+                ride.getId(),
+                ELIGIBLE_STATUSES
+        );
+        if (!completedRide) {
+            throw new ForbiddenException(
+                    "You can only review a driver after completing a booking for this ride");
+        }
+
+        if (reviewRepository.existsByReviewerIdAndRideId(reviewer.getId(), ride.getId())) {
+            throw new ConflictException("You have already reviewed this ride");
         }
 
         Review review = new Review();
@@ -90,7 +87,7 @@ public class ReviewService {
         review.setComment(request.comment().trim());
 
         Review saved = reviewRepository.save(review);
-        log.info("Review {} created by user {} for user {}", saved.getId(), reviewer.getId(), reviewee.getId());
+        log.info("Review {} created by user {} for ride {}", saved.getId(), reviewer.getId(), ride.getId());
         return ReviewResponse.from(saved);
     }
 

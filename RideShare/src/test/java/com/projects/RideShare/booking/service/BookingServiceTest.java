@@ -9,6 +9,7 @@ import com.projects.RideShare.common.exception.BadRequestException;
 import com.projects.RideShare.common.exception.ConflictException;
 import com.projects.RideShare.common.exception.ForbiddenException;
 import com.projects.RideShare.ride.entity.Ride;
+import com.projects.RideShare.ride.entity.RideStatus;
 import com.projects.RideShare.ride.repository.RideRepository;
 import com.projects.RideShare.user.entity.Role;
 import com.projects.RideShare.user.entity.User;
@@ -125,7 +126,30 @@ class BookingServiceTest {
     }
 
     @Test
+    void createBookingRejectsCancelledRide() {
+        ride.setStatus(RideStatus.CANCELLED);
+        when(userService.findEntityByEmail("passenger@example.com")).thenReturn(passenger);
+        when(rideRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(ride));
+
+        assertThatThrownBy(() -> bookingService.createBooking(new BookingRequest(10L, 1), "passenger@example.com"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("cancelled");
+    }
+
+    @Test
+    void completeBookingRejectsBeforeDepartureTime() {
+        ride.setDepartureTime(LocalDateTime.now().plusHours(2));
+        Booking booking = createBooking(BookingStatus.APPROVED, 1);
+        when(bookingRepository.findWithDetailsById(100L)).thenReturn(Optional.of(booking));
+
+        assertThatThrownBy(() -> bookingService.completeBooking(100L, driver.getEmail()))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("departure time");
+    }
+
+    @Test
     void completeBookingTransitionsApprovedToCompleted() {
+        ride.setDepartureTime(LocalDateTime.now().minusHours(1));
         Booking booking = createBooking(BookingStatus.APPROVED, 1);
         when(bookingRepository.findWithDetailsById(100L)).thenReturn(Optional.of(booking));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));

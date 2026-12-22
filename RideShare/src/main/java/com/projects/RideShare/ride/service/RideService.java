@@ -1,11 +1,16 @@
 package com.projects.RideShare.ride.service;
 
+import com.projects.RideShare.booking.entity.Booking;
+import com.projects.RideShare.booking.entity.BookingStatus;
+import com.projects.RideShare.booking.repository.BookingRepository;
 import com.projects.RideShare.common.dto.PageResponse;
+import com.projects.RideShare.common.exception.ConflictException;
 import com.projects.RideShare.common.exception.ForbiddenException;
 import com.projects.RideShare.common.exception.ResourceNotFoundException;
 import com.projects.RideShare.ride.dto.RideRequest;
 import com.projects.RideShare.ride.dto.RideResponse;
 import com.projects.RideShare.ride.entity.Ride;
+import com.projects.RideShare.ride.entity.RideStatus;
 import com.projects.RideShare.ride.repository.RideRepository;
 import com.projects.RideShare.ride.repository.RideSpecifications;
 import com.projects.RideShare.user.entity.User;
@@ -20,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 public class RideService {
@@ -27,10 +33,15 @@ public class RideService {
     private static final Logger log = LoggerFactory.getLogger(RideService.class);
 
     private final RideRepository rideRepository;
+    private final BookingRepository bookingRepository;
     private final UserService userService;
 
-    public RideService(RideRepository rideRepository, UserService userService) {
+    public RideService(
+            RideRepository rideRepository,
+            BookingRepository bookingRepository,
+            UserService userService) {
         this.rideRepository = rideRepository;
+        this.bookingRepository = bookingRepository;
         this.userService = userService;
     }
 
@@ -40,6 +51,7 @@ public class RideService {
 
         Ride ride = new Ride();
         ride.setDriver(driver);
+        ride.setStatus(RideStatus.ACTIVE);
         applyRideFields(ride, request);
 
         Ride saved = rideRepository.save(ride);
@@ -80,23 +92,47 @@ public class RideService {
                 .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
 
         verifyOwnership(ride, requesterEmail);
+        if (ride.getStatus() == RideStatus.CANCELLED) {
+            throw new ConflictException("Cancelled rides cannot be updated");
+        }
         applyRideFields(ride, request);
         return RideResponse.from(rideRepository.save(ride));
     }
 
     @Transactional
-    public void deleteRide(Long id, String requesterEmail) {
-        Ride ride = rideRepository.findWithDriverById(id)
+    public RideResponse cancelRide(Long id, String requesterEmail) {
+        Ride ride = rideRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ride not found"));
 
         verifyOwnership(ride, requesterEmail);
-        rideRepository.delete(ride);
-        log.info("Ride {} deleted by {}", id, requesterEmail);
+        if (ride.getStatus() == RideStatus.CANCELLED) {
+            throw new ConflictException("Ride is already cancelled");
+        }
+
+        ride.setStatus(RideStatus.CANCELLED);
+
+        List<Booking> activeBookings = bookingRepository.findByRideIdAndBookingStatusIn(
+                ride.getId(),
+                List.of(BookingStatus.PENDING, BookingStatus.APPROVED)
+        );
+        int seatsToRestore = 0;
+        for (Booking booking : activeBookings) {
+            booking.setBookingStatus(BookingStatus.CANCELLED);
+            seatsToRestore += booking.getSeatsBooked();
+        }
+        if (!activeBookings.isEmpty()) {
+            bookingRepository.saveAll(activeBookings);
+        }
+        ride.setAvailableSeats(ride.getAvailableSeats() + seatsToRestore);
+
+        Ride saved = rideRepository.save(ride);
+        log.info("Ride {} cancelled by {} ({} active booking(s) cancelled)", id, requesterEmail, activeBookings.size());
+        return RideResponse.from(saved);
     }
 
     private void verifyOwnership(Ride ride, String requesterEmail) {
         if (!ride.getDriver().getEmail().equalsIgnoreCase(requesterEmail)) {
-            throw new ForbiddenException("You can only modify or delete your own rides");
+            throw new ForbiddenException("You can only modify or cancel your own rides");
         }
     }
 

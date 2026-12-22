@@ -63,9 +63,10 @@ public class DatabaseSeeder implements CommandLineRunner {
         User rohit = createUser("Rohit Verma", "rohit@example.com");
         userRepository.saveAll(List.of(tarun, amit, priya, rohit));
 
+        LocalDateTime recentlyDeparted = LocalDateTime.now().minusHours(2).withMinute(0).withSecond(0).withNano(0);
         LocalDateTime tomorrow = LocalDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0);
 
-        Ride ride1 = createRide(amit, "Gurgaon Hub", "Noida Cyber City", 3, new BigDecimal("150.00"), "Honda City", tomorrow);
+        Ride ride1 = createRide(amit, "Gurgaon Hub", "Noida Cyber City", 3, new BigDecimal("150.00"), "Honda City", recentlyDeparted);
         Ride ride2 = createRide(priya, "Delhi Airport", "Connaught Place", 2, new BigDecimal("200.00"), "Maruti Swift", tomorrow.plusDays(1).withHour(14).withMinute(30));
         Ride ride3 = createRide(rohit, "Noida Sector 62", "Jaipur Central", 4, new BigDecimal("650.00"), "Hyundai Creta", tomorrow.plusDays(2).withHour(6).withMinute(0));
         Ride ride4 = createRide(amit, "Gurgaon Sector 56", "Delhi University", 4, new BigDecimal("120.00"), "Honda City", tomorrow.withHour(16).withMinute(30));
@@ -81,7 +82,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         booking2.setRide(ride1);
         booking2.setPassenger(rohit);
         booking2.setSeatsBooked(1);
-        booking2.setBookingStatus(BookingStatus.APPROVED);
+        booking2.setBookingStatus(BookingStatus.COMPLETED);
 
         Booking booking3 = new Booking();
         booking3.setRide(ride2);

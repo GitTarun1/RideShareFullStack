@@ -19,4 +19,6 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     @EntityGraph(attributePaths = {"reviewer", "reviewee", "ride"})
     Optional<Review> findWithDetailsById(Long id);
+
+    boolean existsByReviewerIdAndRideId(Long reviewerId, Long rideId);
 }

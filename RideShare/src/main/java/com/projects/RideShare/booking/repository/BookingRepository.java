@@ -27,6 +27,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @EntityGraph(attributePaths = {"ride", "ride.driver", "passenger"})
     List<Booking> findByPassengerIdAndBookingStatusIn(Long passengerId, Collection<BookingStatus> statuses);
 
+    List<Booking> findByRideIdAndBookingStatusIn(Long rideId, Collection<BookingStatus> statuses);
+
     @Query("""
             SELECT COUNT(b) > 0 FROM Booking b
             WHERE b.passenger.id = :passengerId

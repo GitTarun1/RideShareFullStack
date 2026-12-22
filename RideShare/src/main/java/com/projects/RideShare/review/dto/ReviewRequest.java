@@ -10,6 +10,7 @@ public record ReviewRequest(
         @NotNull(message = "Driver (reviewee) ID is required")
         Long revieweeId,
 
+        @NotNull(message = "Ride ID is required")
         Long rideId,
 
         @NotNull(message = "Rating is required")

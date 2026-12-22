@@ -11,6 +11,7 @@ import com.projects.RideShare.common.exception.ConflictException;
 import com.projects.RideShare.common.exception.ForbiddenException;
 import com.projects.RideShare.common.exception.ResourceNotFoundException;
 import com.projects.RideShare.ride.entity.Ride;
+import com.projects.RideShare.ride.entity.RideStatus;
 import com.projects.RideShare.ride.repository.RideRepository;
 import com.projects.RideShare.user.entity.User;
 import com.projects.RideShare.user.service.UserService;
@@ -52,6 +53,10 @@ public class BookingService {
 
         if (ride.getDriver().getId().equals(passenger.getId())) {
             throw new BadRequestException("You cannot book your own ride");
+        }
+
+        if (ride.getStatus() == RideStatus.CANCELLED) {
+            throw new ConflictException("This ride has been cancelled");
         }
 
         if (ride.getDepartureTime().isBefore(LocalDateTime.now())) {
@@ -162,6 +167,10 @@ public class BookingService {
 
         if (booking.getBookingStatus() != BookingStatus.APPROVED) {
             throw new ConflictException("Only approved bookings can be marked as completed");
+        }
+
+        if (booking.getRide().getDepartureTime().isAfter(LocalDateTime.now())) {
+            throw new ConflictException("A booking can only be marked as completed after the ride's departure time");
         }
 
         booking.setBookingStatus(BookingStatus.COMPLETED);

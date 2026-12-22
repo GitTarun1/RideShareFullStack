@@ -7,9 +7,9 @@ function ReviewsPage() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [eligibleDrivers, setEligibleDrivers] = useState([]);
+  const [eligibleRides, setEligibleRides] = useState([]);
 
-  const [selectedDriverId, setSelectedDriverId] = useState("");
+  const [selectedRideId, setSelectedRideId] = useState("");
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
 
@@ -22,20 +22,36 @@ function ReviewsPage() {
           api.get("/bookings", { params: { page: 0, size: 50 } }),
         ]);
 
-        setReviews(Array.isArray(reviewsRes.data?.content) ? reviewsRes.data.content : []);
+        const reviewItems = Array.isArray(reviewsRes.data?.content) ? reviewsRes.data.content : [];
+        setReviews(reviewItems);
+
+        const currentUserId = Number(localStorage.getItem("userId"));
+        const reviewedRideIds = new Set(
+          reviewItems
+            .filter((r) => currentUserId && r.reviewerId === currentUserId && r.rideId != null)
+            .map((r) => r.rideId)
+        );
 
         const bookingItems = Array.isArray(bookingsRes.data?.content) ? bookingsRes.data.content : [];
-        const eligible = bookingItems.filter(
-          (b) => b.bookingStatus === "APPROVED" || b.bookingStatus === "COMPLETED"
+        const completed = bookingItems.filter(
+          (b) => b.bookingStatus === "COMPLETED" && !reviewedRideIds.has(b.rideId)
         );
-        const uniqueDrivers = [
+        const uniqueRides = [
           ...new Map(
-            eligible.map((b) => [b.driverId, { driverId: b.driverId, driverName: b.driverName, rideId: b.rideId }])
+            completed.map((b) => [
+              b.rideId,
+              {
+                rideId: b.rideId,
+                driverId: b.driverId,
+                driverName: b.driverName,
+                route: `${b.source} → ${b.destination}`,
+              },
+            ])
           ).values(),
         ];
-        setEligibleDrivers(uniqueDrivers);
-        if (uniqueDrivers.length > 0) {
-          setSelectedDriverId(String(uniqueDrivers[0].driverId));
+        setEligibleRides(uniqueRides);
+        if (uniqueRides.length > 0) {
+          setSelectedRideId(String(uniqueRides[0].rideId));
         }
       } catch (error) {
         console.error("Failed to load data:", error);
@@ -49,38 +65,41 @@ function ReviewsPage() {
 
   const createReview = async (e) => {
     e.preventDefault();
-    const targetDriver = eligibleDrivers.find((d) => String(d.driverId) === selectedDriverId);
+    const targetRide = eligibleRides.find((r) => String(r.rideId) === selectedRideId);
 
-    if (!targetDriver || !comment.trim()) {
-      toast.warning("Please select a driver and write your comment.");
+    if (!targetRide || !comment.trim()) {
+      toast.warning("Please select a completed ride and write your comment.");
       return;
     }
 
     setSubmitting(true);
     try {
       const response = await api.post("/reviews", {
-        revieweeId: targetDriver.driverId,
-        rideId: targetDriver.rideId,
+        revieweeId: targetRide.driverId,
+        rideId: targetRide.rideId,
         rating: parseInt(rating, 10),
         comment: comment.trim(),
       });
 
       toast.success("Review published successfully!");
       setReviews((prev) => [response.data, ...prev]);
+      const remaining = eligibleRides.filter((r) => r.rideId !== targetRide.rideId);
+      setEligibleRides(remaining);
+      setSelectedRideId(remaining.length > 0 ? String(remaining[0].rideId) : "");
       setComment("");
       setRating(5);
     } catch (error) {
       console.error("Create review error:", error);
       toast.error(
         error.response?.data?.message ||
-          "Failed to submit review. Make sure you have an approved or completed booking with this driver."
+          "Failed to submit review. Only completed rides can be reviewed once."
       );
     } finally {
       setSubmitting(false);
     }
   };
 
-  const hasEligibleDrivers = eligibleDrivers.length > 0;
+  const hasEligibleRides = eligibleRides.length > 0;
 
   return (
     <div className="min-vh-100 d-flex flex-column" style={{ background: "var(--bg-base)" }}>
@@ -99,7 +118,7 @@ function ReviewsPage() {
             <div className="glass-panel p-4 position-sticky" style={{ top: "90px" }}>
               <h5 className="fw-bold mb-1" style={{ color: "var(--text-primary)" }}>Write a Review</h5>
 
-              {hasEligibleDrivers ? (
+              {hasEligibleRides ? (
                 <div
                   className="p-3 rounded-3 mb-4"
                   style={{
@@ -109,7 +128,7 @@ function ReviewsPage() {
                     color: "#166534",
                   }}
                 >
-                  You can review <strong>{eligibleDrivers.length}</strong> driver{eligibleDrivers.length > 1 ? "s" : ""} from your approved or completed bookings.
+                  You can review <strong>{eligibleRides.length}</strong> completed ride{eligibleRides.length > 1 ? "s" : ""} (one review per ride).
                 </div>
               ) : (
                 <div
@@ -121,29 +140,29 @@ function ReviewsPage() {
                     color: "#854d0e",
                   }}
                 >
-                  You can only review drivers after your booking has been <strong>approved</strong> or <strong>completed</strong>.
+                  You can only review a driver after your booking is marked <strong>completed</strong> (one review per ride).
                 </div>
               )}
 
               <form onSubmit={createReview}>
                 <div className="mb-3">
-                  <label className="form-label small fw-medium">Select Driver to Review</label>
-                  {hasEligibleDrivers ? (
+                  <label className="form-label small fw-medium">Select Completed Ride to Review</label>
+                  {hasEligibleRides ? (
                     <select
-                      id="revieweeId"
+                      id="rideId"
                       className="form-select"
-                      value={selectedDriverId}
-                      onChange={(e) => setSelectedDriverId(e.target.value)}
+                      value={selectedRideId}
+                      onChange={(e) => setSelectedRideId(e.target.value)}
                       required
                     >
-                      {eligibleDrivers.map((driver) => (
-                        <option key={driver.driverId} value={driver.driverId}>
-                          {driver.driverName}
+                      {eligibleRides.map((item) => (
+                        <option key={item.rideId} value={item.rideId}>
+                          {item.driverName} — {item.route}
                         </option>
                       ))}
                     </select>
                   ) : (
-                    <input className="form-control" value="No eligible bookings yet" disabled />
+                    <input className="form-control" value="No completed rides left to review" disabled />
                   )}
                 </div>
 
@@ -159,13 +178,13 @@ function ReviewsPage() {
                           value={star}
                           checked={rating === star}
                           onChange={() => setRating(star)}
-                          disabled={!hasEligibleDrivers}
+                          disabled={!hasEligibleRides}
                         />
                         <label
                           htmlFor={`star-${star}`}
                           style={{
                             color: rating >= star ? "#f59e0b" : "#d1d5db",
-                            opacity: hasEligibleDrivers ? 1 : 0.4,
+                            opacity: hasEligibleRides ? 1 : 0.4,
                           }}
                         >
                           &#9733;
@@ -182,21 +201,21 @@ function ReviewsPage() {
                     className="form-control"
                     rows="4"
                     placeholder={
-                      hasEligibleDrivers
+                      hasEligibleRides
                         ? "Share details of your journey experience..."
-                        : "You need an approved or completed booking to write a review."
+                        : "You need a completed booking to write a review."
                     }
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     required
-                    disabled={!hasEligibleDrivers}
+                    disabled={!hasEligibleRides}
                   ></textarea>
                 </div>
 
                 <button
                   type="submit"
                   className="btn btn-primary w-100 py-3 fw-semibold"
-                  disabled={submitting || !hasEligibleDrivers}
+                  disabled={submitting || !hasEligibleRides}
                 >
                   {submitting ? (
                     <>
