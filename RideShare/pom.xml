@@ -19,6 +19,7 @@
 		<jjwt.version>0.13.0</jjwt.version>
 		<google-api-client.version>2.2.0</google-api-client.version>
 		<springdoc.version>3.0.0</springdoc.version>
+		<bucket4j.version>8.23.0</bucket4j.version>
 	</properties>
 
 	<dependencies>
@@ -92,6 +93,13 @@
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
+		</dependency>
+
+		<!-- Rate Limiting (Bucket4j, in-memory token bucket) -->
+		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-core</artifactId>
+			<version>${bucket4j.version}</version>
 		</dependency>
 
 		<!-- Testing -->
