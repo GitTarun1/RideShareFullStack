@@ -48,7 +48,20 @@ public class AuthService {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.googleClientId = googleClientId;
+        this.googleClientId = normalizeClientId(googleClientId);
+    }
+
+    private static String normalizeClientId(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.trim();
+        if (trimmed.length() >= 2
+                && ((trimmed.startsWith("\"") && trimmed.endsWith("\""))
+                || (trimmed.startsWith("'") && trimmed.endsWith("'")))) {
+            return trimmed.substring(1, trimmed.length() - 1).trim();
+        }
+        return trimmed;
     }
 
     @Transactional
@@ -99,6 +112,7 @@ public class AuthService {
 
             GoogleIdToken idToken = verifier.verify(request.idToken());
             if (idToken == null) {
+                logVerificationFailureDetails(request.idToken());
                 throw new UnauthorizedException("Invalid Google ID token");
             }
 
@@ -124,6 +138,25 @@ public class AuthService {
         } catch (GeneralSecurityException | IOException ex) {
             log.warn("Google token verification failed", ex);
             throw new UnauthorizedException("Google authentication failed");
+        }
+    }
+
+    private void logVerificationFailureDetails(String rawToken) {
+        try {
+            GoogleIdToken parsed = GoogleIdToken.parse(GsonFactory.getDefaultInstance(), rawToken);
+            GoogleIdToken.Payload payload = parsed.getPayload();
+            long nowSec = System.currentTimeMillis() / 1000L;
+            boolean audMatches = payload.getAudienceAsList() != null
+                    && payload.getAudienceAsList().contains(googleClientId);
+            log.warn("Google ID token rejected: audMatches={}, iss={}, exp={}, iat={}, serverTimeSec={}, configuredClientIdLen={}",
+                    audMatches,
+                    payload.getIssuer(),
+                    payload.getExpirationTimeSeconds(),
+                    payload.getIssuedAtTimeSeconds(),
+                    nowSec,
+                    googleClientId.length());
+        } catch (Exception parseEx) {
+            log.warn("Google ID token could not be parsed: {}", parseEx.getMessage());
         }
     }
 

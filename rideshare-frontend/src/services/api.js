@@ -6,8 +6,10 @@ const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
+    const requestUrl = config.url || "";
+    const isAuthAttempt = requestUrl.startsWith("/auth/");
     const token = localStorage.getItem("token");
-    if (token) {
+    if (token && !isAuthAttempt) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
