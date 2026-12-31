@@ -1,8 +1,10 @@
 package com.projects.RideShare.auth.service;
 
 import com.projects.RideShare.auth.dto.AuthResponse;
+import com.projects.RideShare.auth.dto.GoogleLoginRequest;
 import com.projects.RideShare.auth.dto.LoginRequest;
 import com.projects.RideShare.auth.dto.RegisterRequest;
+import com.projects.RideShare.common.exception.BadRequestException;
 import com.projects.RideShare.common.exception.ConflictException;
 import com.projects.RideShare.common.exception.UnauthorizedException;
 import com.projects.RideShare.common.security.JwtService;
@@ -97,5 +99,12 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.login(new LoginRequest("bob@example.com", "wrongpass1")))
                 .isInstanceOf(UnauthorizedException.class)
                 .hasMessage("Invalid email or password");
+    }
+
+    @Test
+    void googleLoginThrowsBadRequestWhenClientIdNotConfigured() {
+        assertThatThrownBy(() -> authService.googleLogin(new GoogleLoginRequest("some-token")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("not configured");
     }
 }

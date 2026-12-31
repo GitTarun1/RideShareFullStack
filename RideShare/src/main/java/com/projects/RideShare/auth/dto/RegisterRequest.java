@@ -2,6 +2,7 @@ package com.projects.RideShare.auth.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record RegisterRequest(
@@ -11,6 +12,10 @@ public record RegisterRequest(
 
         @NotBlank(message = "Email is required")
         @Email(message = "Please provide a valid email address")
+        @Pattern(
+                regexp = "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$",
+                message = "Please provide a valid email address"
+        )
         @Size(max = 180, message = "Email must not exceed 180 characters")
         String email,
 

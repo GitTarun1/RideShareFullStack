@@ -34,11 +34,13 @@ public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final String INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
+    private static final GsonFactory JSON_FACTORY = GsonFactory.getDefaultInstance();
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final String googleClientId;
+    private final GoogleIdTokenVerifier googleVerifier;
 
     public AuthService(
             UserRepository userRepository,
@@ -49,6 +51,12 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.googleClientId = normalizeClientId(googleClientId);
+        // Reuse a single thread-safe verifier so Google's public signing certs stay cached
+        this.googleVerifier = this.googleClientId.isBlank()
+                ? null
+                : new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), JSON_FACTORY)
+                        .setAudience(Collections.singletonList(this.googleClientId))
+                        .build();
     }
 
     private static String normalizeClientId(String raw) {
@@ -98,26 +106,24 @@ public class AuthService {
 
     @Transactional
     public AuthResponse googleLogin(GoogleLoginRequest request) {
-        if (googleClientId == null || googleClientId.isBlank()) {
+        if (googleVerifier == null) {
             throw new BadRequestException("Google OAuth2 is not configured on the server");
         }
 
         try {
-            GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
-                    new NetHttpTransport(),
-                    GsonFactory.getDefaultInstance()
-            )
-                    .setAudience(Collections.singletonList(googleClientId))
-                    .build();
-
-            GoogleIdToken idToken = verifier.verify(request.idToken());
+            GoogleIdToken idToken = googleVerifier.verify(request.idToken());
             if (idToken == null) {
-                logVerificationFailureDetails(request.idToken());
+                logVerificationFailure(request.idToken());
                 throw new UnauthorizedException("Invalid Google ID token");
             }
 
             GoogleIdToken.Payload payload = idToken.getPayload();
-            String email = payload.getEmail().trim().toLowerCase(Locale.ROOT);
+            String rawEmail = payload.getEmail();
+            if (rawEmail == null || rawEmail.isBlank() || !Boolean.TRUE.equals(payload.getEmailVerified())) {
+                throw new UnauthorizedException("Google account email is missing or not verified");
+            }
+
+            String email = rawEmail.trim().toLowerCase(Locale.ROOT);
             String name = (String) payload.get("name");
 
             User user = userRepository.findByEmail(email)
@@ -141,18 +147,16 @@ public class AuthService {
         }
     }
 
-    private void logVerificationFailureDetails(String rawToken) {
+    private void logVerificationFailure(String rawToken) {
         try {
-            GoogleIdToken parsed = GoogleIdToken.parse(GsonFactory.getDefaultInstance(), rawToken);
+            GoogleIdToken parsed = GoogleIdToken.parse(JSON_FACTORY, rawToken);
             GoogleIdToken.Payload payload = parsed.getPayload();
             long nowSec = System.currentTimeMillis() / 1000L;
             boolean audMatches = payload.getAudienceAsList() != null
                     && payload.getAudienceAsList().contains(googleClientId);
-            log.warn("Google ID token rejected: audMatches={}, iss={}, exp={}, iat={}, serverTimeSec={}, configuredClientIdLen={}",
+            log.warn("Google ID token rejected: audMatches={}, exp={}, serverTimeSec={}, configuredClientIdLen={}",
                     audMatches,
-                    payload.getIssuer(),
                     payload.getExpirationTimeSeconds(),
-                    payload.getIssuedAtTimeSeconds(),
                     nowSec,
                     googleClientId.length());
         } catch (Exception parseEx) {

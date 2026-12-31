@@ -23,8 +23,9 @@ public final class RideSpecifications {
         return (root, query, cb) -> {
             var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
 
-            // Always hide cancelled rides from search results
+            // Always hide cancelled and expired (already departed) rides from search results
             predicates.add(cb.equal(root.get("status"), RideStatus.ACTIVE));
+            predicates.add(cb.greaterThan(root.get("departureTime"), LocalDateTime.now()));
 
             if (source != null && !source.isBlank()) {
                 predicates.add(cb.like(cb.lower(root.get("source")), "%" + source.trim().toLowerCase() + "%"));
